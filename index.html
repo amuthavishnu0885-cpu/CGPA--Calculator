@@ -250,6 +250,27 @@
     .results-grid { grid-template-columns: 1fr 1fr; }
     .breakdown-table th, .breakdown-table td { padding: 10px 14px; }
   }
+
+  /* CHART SECTION */
+  .chart-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); overflow: hidden; margin-top: 16px;
+  }
+  .chart-header {
+    padding: 18px 24px 14px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+  }
+  .chart-title { font-size: 14px; font-weight: 700; }
+  .chart-legend {
+    display: flex; gap: 14px; flex-wrap: wrap;
+    font-family: var(--font-mono); font-size: 11px; color: var(--muted);
+  }
+  .legend-dot {
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .legend-sq { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .chart-body { padding: 20px 24px 24px; }
+  .chart-canvas-wrap { position: relative; width: 100%; height: 280px; }
 </style>
 </head>
 <body>
@@ -334,13 +355,31 @@
       </table>
     </div>
 
+    <!-- BAR CHART -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">GPA Flow Chart — Semester wise</span>
+        <div class="chart-legend">
+          <span class="legend-dot"><span class="legend-sq" style="background:#6bffd4"></span>GPA ≥ 9</span>
+          <span class="legend-dot"><span class="legend-sq" style="background:#6ba8ff"></span>GPA ≥ 8</span>
+          <span class="legend-dot"><span class="legend-sq" style="background:#ffb86b"></span>GPA ≥ 7</span>
+          <span class="legend-dot"><span class="legend-sq" style="background:#ff6b6b"></span>GPA &lt; 7</span>
+        </div>
+      </div>
+      <div class="chart-body">
+        <div class="chart-canvas-wrap">
+          <canvas id="semBarChart" role="img" aria-label="Bar chart showing average GPA per semester">GPA per semester bar chart.</canvas>
+        </div>
+      </div>
+    </div>
+
     <div class="action-row">
       <button class="btn btn-primary" onclick="exportResults()">⬇ Export as Text</button>
       <button class="btn btn-ghost" onclick="resetAll()">↺ Reset All</button>
     </div>
   </div>
 
-  <footer>Made with ♥ &nbsp;|&nbsp; GitHub Pages ready &nbsp;|&nbsp; Grade scale: Anna University / UGC pattern</footer>
+  <footer> &nbsp;|&nbsp;  &nbsp;|&nbsp; Grade scale: Anna University / UGC pattern</footer>
 </div>
 
 <script>
@@ -591,3 +630,90 @@ buildUI();
 </script>
 </body>
 </html>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+let semChart = null;
+
+function getBarColor(gpa) {
+  if (gpa === null) return '#3a3950';
+  if (gpa >= 9)   return '#6bffd4';
+  if (gpa >= 8)   return '#6ba8ff';
+  if (gpa >= 7)   return '#ffb86b';
+  return '#ff6b6b';
+}
+
+function buildChart() {
+  const labels = Array.from({length: NUM_SEMS}, (_, i) => 'Sem ' + (i+1));
+  const gpas = Array.from({length: NUM_SEMS}, (_, i) => {
+    const g = semGpa(i);
+    return g !== null ? parseFloat(g.toFixed(2)) : 0;
+  });
+  const colors = Array.from({length: NUM_SEMS}, (_, i) => getBarColor(semGpa(i)));
+
+  const ctx = document.getElementById('semBarChart');
+  if (!ctx) return;
+  if (semChart) { semChart.destroy(); semChart = null; }
+
+  semChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: 'Avg GPA',
+        data: gpas,
+        backgroundColor: colors,
+        borderRadius: 8,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#16161f',
+          borderColor: 'rgba(255,255,255,0.1)',
+          borderWidth: 1,
+          titleColor: '#f0eff8',
+          bodyColor: '#6b6a80',
+          padding: 12,
+          callbacks: {
+            label: function(ctx) {
+              var gpa = ctx.raw;
+              if (!gpa) return ' No grades entered';
+              var pct = semPct(ctx.dataIndex);
+              var lines = [' GPA: ' + gpa.toFixed(2) + ' / 10'];
+              if (pct) lines.push(' Approx: ' + pct.toFixed(1) + '%');
+              return lines;
+            }
+          }
+        }
+      },
+      scales: {
+        y: {
+          min: 0, max: 10,
+          grid: { color: 'rgba(255,255,255,0.05)' },
+          ticks: { color: '#6b6a80', stepSize: 2 },
+          border: { display: false }
+        },
+        x: {
+          grid: { display: false },
+          ticks: { color: '#f0eff8', font: { weight: '600' } },
+          border: { display: false }
+        }
+      },
+      animation: { duration: 600, easing: 'easeOutQuart' }
+    }
+  });
+}
+
+var _origBuildBreakdown = buildBreakdown;
+buildBreakdown = function() {
+  _origBuildBreakdown();
+  setTimeout(buildChart, 50);
+};
+
+setTimeout(buildChart, 200);
+</script>
